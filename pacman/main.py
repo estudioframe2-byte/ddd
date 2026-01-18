@@ -119,17 +119,30 @@ def draw_text(text, font, color, surface, x, y):
 def show_question(question_data, clock):
     question_screen = True
     selected_option = -1
+
+    options_rects = []
+    for i, option in enumerate(question_data["options"]):
+        rect = pygame.Rect(20, 100 + i * 50, SCREEN_WIDTH - 40, 40)
+        options_rects.append(rect)
+
     while question_screen:
         screen.fill(WHITE)
-        draw_text(question_data["question"], font, BLACK, screen, 20, 20)
+        draw_text(question_data["question"], font, BLACK, screen, 20, 30)
 
         for i, option in enumerate(question_data["options"]):
-            draw_text(f"{i + 1}. {option}", font, BLACK, screen, 20, 100 + i * 40)
+            pygame.draw.rect(screen, GRAY, options_rects[i])
+            draw_text(option, font, BLACK, screen, options_rects[i].x + 10, options_rects[i].y + 10)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 return None
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1: # Left click
+                    for i, rect in enumerate(options_rects):
+                        if rect.collidepoint(event.pos):
+                            selected_option = i
+                            question_screen = False
             if event.type == pygame.KEYDOWN:
                 if event.key in [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4]:
                     selected_option = event.key - pygame.K_1
@@ -140,16 +153,82 @@ def show_question(question_data, clock):
 
     return selected_option
 
+def show_main_menu():
+    play_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 - 20, 200, 40)
+    quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 + 40, 200, 40)
+
+    menu_open = True
+    while menu_open:
+        screen.fill(BLACK)
+        draw_text("Minesweeper Quiz", font, WHITE, screen, SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 100)
+
+        pygame.draw.rect(screen, GRAY, play_button)
+        pygame.draw.rect(screen, GRAY, quit_button)
+
+        draw_text("Play", font, BLACK, screen, play_button.x + 70, play_button.y + 10)
+        draw_text("Quit", font, BLACK, screen, quit_button.x + 70, quit_button.y + 10)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                exit()
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    if play_button.collidepoint(event.pos):
+                        menu_open = False
+                    if quit_button.collidepoint(event.pos):
+                        pygame.quit()
+                        exit()
+
+        pygame.display.flip()
+        clock.tick(60)
+
+def show_game_over_menu():
+    play_again_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 - 20, 200, 40)
+    quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 + 40, 200, 40)
+
+    menu_open = True
+    while menu_open:
+        screen.fill(BLACK)
+        draw_text(game_over_message, font, RED, screen, SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 - 100)
+
+        pygame.draw.rect(screen, GRAY, play_again_button)
+        pygame.draw.rect(screen, GRAY, quit_button)
+
+        draw_text("Play Again", font, BLACK, screen, play_again_button.x + 40, play_again_button.y + 10)
+        draw_text("Quit", font, BLACK, screen, quit_button.x + 70, quit_button.y + 10)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                exit()
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    if play_again_button.collidepoint(event.pos):
+                        reset_board()
+                        menu_open = False
+                    if quit_button.collidepoint(event.pos):
+                        pygame.quit()
+                        exit()
+
+        pygame.display.flip()
+        clock.tick(60)
+
+
 # Game loop
 running = True
 clock = pygame.time.Clock()
+show_main_menu()
 place_mines()
 
 while running:
+    if game_over:
+        show_game_over_menu()
+
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        if event.type == pygame.MOUSEBUTTONDOWN:
+        if event.type == pygame.MOUSEBUTTONDOWN and not game_over:
             x, y = event.pos
             col = x // CELL_SIZE
             row = y // CELL_SIZE
@@ -183,15 +262,9 @@ while running:
 
 
     # Drawing code here
-    screen.fill(BLACK)
-    draw_board()
-
-    if game_over:
-        draw_text(game_over_message, font, RED, screen, SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 - 50)
-        draw_text("Press R to play again", font, WHITE, screen, SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2)
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_r]:
-            reset_board()
+    if not game_over:
+        screen.fill(BLACK)
+        draw_board()
 
     # Update the display
     pygame.display.flip()
