@@ -5,189 +5,266 @@ import random
 pygame.init()
 
 # Screen dimensions
-TILE_SIZE = 40
-MAZE_WIDTH = 20
-MAZE_HEIGHT = 15
-SCREEN_WIDTH = TILE_SIZE * MAZE_WIDTH
-SCREEN_HEIGHT = TILE_SIZE * MAZE_HEIGHT
+CELL_SIZE = 40
+GRID_WIDTH = 10
+GRID_HEIGHT = 10
+SCREEN_WIDTH = CELL_SIZE * GRID_WIDTH
+SCREEN_HEIGHT = CELL_SIZE * GRID_HEIGHT
 
 # Colors
 BLACK = (0, 0, 0)
-YELLOW = (255, 255, 0)
-BLUE = (0, 0, 255)
 WHITE = (255, 255, 255)
+GRAY = (192, 192, 192)
+DARK_GRAY = (128, 128, 128)
 RED = (255, 0, 0)
 
-# Maze layout (1 = wall, 0 = path, 2 = pellet)
-maze = [
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
-    [1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 2, 1],
-    [1, 2, 1, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 1, 2, 2, 2, 2, 1],
-    [1, 2, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 2, 1, 1, 2, 1],
-    [1, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
-    [1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 2, 1],
-    [1, 2, 2, 2, 1, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 1],
-    [1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 2, 1],
-    [1, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1],
-    [1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1],
-    [1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1],
-    [1, 2, 1, 1, 1, 2, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 2, 1],
-    [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1],
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-]
+# Fonts
+font = pygame.font.Font(None, 36)
 
 # Create the screen
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-pygame.display.set_caption("Pac-Man")
+pygame.display.set_caption("Minesweeper")
 
-# Player position
-player_x = TILE_SIZE * 1.5
-player_y = TILE_SIZE * 1.5
-player_speed = 3
-player_radius = 15
-score = 0
-font = pygame.font.Font(None, 36)
-game_over_font = pygame.font.Font(None, 72)
+# Questions and Answers (in Spanish)
+questions = [
+    {
+        "question": "¿En qué campo ganó Marie Curie su primer Premio Nobel?",
+        "options": ["Física", "Química", "Medicina", "Literatura"],
+        "answer": "Física"
+    },
+    {
+        "question": "¿Qué elemento descubrió Marie Curie?",
+        "options": ["Oxígeno", "Hidrógeno", "Polonio", "Carbono"],
+        "answer": "Polonio"
+    },
+    {
+        "question": "¿Junto a quién ganó Marie Curie su primer Premio Nobel?",
+        "options": ["Albert Einstein", "Pierre Curie y Henri Becquerel", "Niels Bohr", "Max Planck"],
+        "answer": "Pierre Curie y Henri Becquerel"
+    },
+    {
+        "question": "¿Cuál es el segundo elemento que descubrió Marie Curie?",
+        "options": ["Radio", "Uranio", "Torio", "Plutonio"],
+        "answer": "Radio"
+    },
+    {
+        "question": "¿En qué año ganó Marie Curie su segundo Premio Nobel?",
+        "options": ["1903", "1911", "1921", "1934"],
+        "answer": "1911"
+    }
+]
+
+# Game variables
+MINES = 5 # Reduced for more frequent questions
+board = [[0 for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
+revealed = [[False for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
+mines_answered = 0
 game_over = False
+game_over_message = ""
 
-# Ghost class
-class Ghost:
-    def __init__(self, x, y, color):
-        self.x = x
-        self.y = y
-        self.color = color
-        self.radius = 15
-        self.speed = 2
-        self.direction = random.choice(['up', 'down', 'left', 'right'])
+def place_mines():
+    for r in range(GRID_HEIGHT):
+        for c in range(GRID_WIDTH):
+            board[r][c] = 0
+    mine_positions = []
+    while len(mine_positions) < MINES:
+        pos = (random.randint(0, GRID_HEIGHT - 1), random.randint(0, GRID_WIDTH - 1))
+        if pos not in mine_positions:
+            mine_positions.append(pos)
+            board[pos[0]][pos[1]] = -1
 
-    def move(self):
-        potential_x, potential_y = self.x, self.y
-        if self.direction == 'up':
-            potential_y -= self.speed
-        elif self.direction == 'down':
-            potential_y += self.speed
-        elif self.direction == 'left':
-            potential_x -= self.speed
-        elif self.direction == 'right':
-            potential_x += self.speed
+    for r in range(GRID_HEIGHT):
+        for c in range(GRID_WIDTH):
+            if board[r][c] == -1:
+                continue
+            count = 0
+            for i in range(-1, 2):
+                for j in range(-1, 2):
+                    if 0 <= r + i < GRID_HEIGHT and 0 <= c + j < GRID_WIDTH and board[r + i][c + j] == -1:
+                        count += 1
+            board[r][c] = count
 
-        # Check for wall collisions and change direction if necessary
-        if self.is_wall_collision(potential_x, potential_y):
-            self.direction = random.choice(['up', 'down', 'left', 'right'])
-        else:
-            self.x, self.y = potential_x, potential_y
+def reset_board():
+    global revealed, mines_answered, game_over
+    revealed = [[False for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
+    mines_answered = 0
+    game_over = False
+    place_mines()
 
-    def is_wall_collision(self, x, y):
-        # Check collision with maze walls
-        ghost_rect = pygame.Rect(x - self.radius, y - self.radius, self.radius * 2, self.radius * 2)
-        for row_idx, row in enumerate(maze):
-            for col_idx, tile in enumerate(row):
-                if tile == 1:
-                    wall_rect = pygame.Rect(col_idx * TILE_SIZE, row_idx * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-                    if ghost_rect.colliderect(wall_rect):
-                        return True
-        return False
+flagged = [[False for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
 
-    def draw(self):
-        pygame.draw.circle(screen, self.color, (self.x, self.y), self.radius)
+def draw_board():
+    for row in range(GRID_HEIGHT):
+        for col in range(GRID_WIDTH):
+            rect = pygame.Rect(col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+            if revealed[row][col]:
+                pygame.draw.rect(screen, WHITE, rect)
+                pygame.draw.rect(screen, DARK_GRAY, rect, 1)
+                if board[row][col] == -1:
+                    pygame.draw.circle(screen, BLACK, rect.center, CELL_SIZE // 4)
+                elif board[row][col] > 0:
+                    draw_text(str(board[row][col]), font, BLACK, screen, rect.x + 15, rect.y + 10)
+            else:
+                pygame.draw.rect(screen, GRAY, rect)
+                pygame.draw.rect(screen, DARK_GRAY, rect, 1)
+                if flagged[row][col]:
+                    draw_text("F", font, RED, screen, rect.x + 15, rect.y + 10)
 
-ghost = Ghost(TILE_SIZE * 18.5, TILE_SIZE * 13.5, RED)
+def draw_text(text, font, color, surface, x, y):
+    textobj = font.render(text, 1, color)
+    textrect = textobj.get_rect()
+    textrect.topleft = (x, y)
+    surface.blit(textobj, textrect)
 
-pellets = []
-for row_idx, row in enumerate(maze):
-    for col_idx, tile in enumerate(row):
-        if tile == 2:
-            pellets.append(pygame.Rect(col_idx * TILE_SIZE + TILE_SIZE // 2 - 5, row_idx * TILE_SIZE + TILE_SIZE // 2 - 5, 10, 10))
+def show_question(question_data, clock):
+    question_screen = True
+    selected_option = -1
 
-def draw_maze():
-    for row_idx, row in enumerate(maze):
-        for col_idx, tile in enumerate(row):
-            if tile == 1:
-                pygame.draw.rect(screen, BLUE, (col_idx * TILE_SIZE, row_idx * TILE_SIZE, TILE_SIZE, TILE_SIZE))
-            elif tile == 2:
-                pygame.draw.circle(screen, WHITE, (col_idx * TILE_SIZE + TILE_SIZE // 2, row_idx * TILE_SIZE + TILE_SIZE // 2), 5)
+    options_rects = []
+    for i, option in enumerate(question_data["options"]):
+        rect = pygame.Rect(20, 100 + i * 50, SCREEN_WIDTH - 40, 40)
+        options_rects.append(rect)
+
+    while question_screen:
+        screen.fill(WHITE)
+        draw_text(question_data["question"], font, BLACK, screen, 20, 30)
+
+        for i, option in enumerate(question_data["options"]):
+            pygame.draw.rect(screen, GRAY, options_rects[i])
+            draw_text(option, font, BLACK, screen, options_rects[i].x + 10, options_rects[i].y + 10)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                return None
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1: # Left click
+                    for i, rect in enumerate(options_rects):
+                        if rect.collidepoint(event.pos):
+                            selected_option = i
+                            question_screen = False
+            if event.type == pygame.KEYDOWN:
+                if event.key in [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4]:
+                    selected_option = event.key - pygame.K_1
+                    question_screen = False
+
+        pygame.display.flip()
+        clock.tick(60)
+
+    return selected_option
+
+def show_main_menu():
+    play_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 - 20, 200, 40)
+    quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 + 40, 200, 40)
+
+    menu_open = True
+    while menu_open:
+        screen.fill(BLACK)
+        draw_text("Minesweeper Quiz", font, WHITE, screen, SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 100)
+
+        pygame.draw.rect(screen, GRAY, play_button)
+        pygame.draw.rect(screen, GRAY, quit_button)
+
+        draw_text("Play", font, BLACK, screen, play_button.x + 70, play_button.y + 10)
+        draw_text("Quit", font, BLACK, screen, quit_button.x + 70, quit_button.y + 10)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                exit()
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    if play_button.collidepoint(event.pos):
+                        menu_open = False
+                    if quit_button.collidepoint(event.pos):
+                        pygame.quit()
+                        exit()
+
+        pygame.display.flip()
+        clock.tick(60)
+
+def show_game_over_menu():
+    play_again_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 - 20, 200, 40)
+    quit_button = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 + 40, 200, 40)
+
+    menu_open = True
+    while menu_open:
+        screen.fill(BLACK)
+        draw_text(game_over_message, font, RED, screen, SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT // 2 - 100)
+
+        pygame.draw.rect(screen, GRAY, play_again_button)
+        pygame.draw.rect(screen, GRAY, quit_button)
+
+        draw_text("Play Again", font, BLACK, screen, play_again_button.x + 40, play_again_button.y + 10)
+        draw_text("Quit", font, BLACK, screen, quit_button.x + 70, quit_button.y + 10)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                exit()
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    if play_again_button.collidepoint(event.pos):
+                        reset_board()
+                        menu_open = False
+                    if quit_button.collidepoint(event.pos):
+                        pygame.quit()
+                        exit()
+
+        pygame.display.flip()
+        clock.tick(60)
+
 
 # Game loop
 running = True
 clock = pygame.time.Clock()
+show_main_menu()
+place_mines()
 
 while running:
+    if game_over:
+        show_game_over_menu()
+
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+        if event.type == pygame.MOUSEBUTTONDOWN and not game_over:
+            x, y = event.pos
+            col = x // CELL_SIZE
+            row = y // CELL_SIZE
+            if event.button == 1: # Left click
+                if not revealed[row][col] and not flagged[row][col]:
+                    revealed[row][col] = True
+                    if board[row][col] == -1:
+                        question = random.choice(questions)
+                        selected_option_index = show_question(question, clock)
+                        if selected_option_index is not None:
+                            selected_option = question["options"][selected_option_index]
+                            if selected_option == question["answer"]:
+                                mines_answered += 1
+                                if mines_answered == MINES:
+                                    game_over = True
+                                    game_over_message = "¡Ganaste!"
+                            else:
+                                reset_board()
+            elif event.button == 3: # Right click
+                if not revealed[row][col]:
+                    flagged[row][col] = not flagged[row][col]
 
     if not game_over:
-        keys = pygame.key.get_pressed()
-        new_player_x = player_x
-        new_player_y = player_y
+        for r in range(GRID_HEIGHT):
+            for c in range(GRID_WIDTH):
+                if revealed[r][c] and board[r][c] == 0:
+                    for i in range(-1, 2):
+                        for j in range(-1, 2):
+                            if 0 <= r + i < GRID_HEIGHT and 0 <= c + j < GRID_WIDTH:
+                                revealed[r + i][c + j] = True
 
-        if keys[pygame.K_LEFT]:
-            new_player_x -= player_speed
-        if keys[pygame.K_RIGHT]:
-            new_player_x += player_speed
-
-        player_rect_x = pygame.Rect(new_player_x - player_radius, player_y - player_radius, player_radius * 2, player_radius * 2)
-        collision_x = False
-        for row_idx, row in enumerate(maze):
-            for col_idx, tile in enumerate(row):
-                if tile == 1:
-                    wall_rect = pygame.Rect(col_idx * TILE_SIZE, row_idx * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-                    if player_rect_x.colliderect(wall_rect):
-                        collision_x = True
-                        break
-            if collision_x:
-                break
-        if not collision_x:
-            player_x = new_player_x
-
-        if keys[pygame.K_UP]:
-            new_player_y -= player_speed
-        if keys[pygame.K_DOWN]:
-            new_player_y += player_speed
-
-        player_rect_y = pygame.Rect(player_x - player_radius, new_player_y - player_radius, player_radius * 2, player_radius * 2)
-        collision_y = False
-        for row_idx, row in enumerate(maze):
-            for col_idx, tile in enumerate(row):
-                if tile == 1:
-                    wall_rect = pygame.Rect(col_idx * TILE_SIZE, row_idx * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-                    if player_rect_y.colliderect(wall_rect):
-                        collision_y = True
-                        break
-            if collision_y:
-                break
-        if not collision_y:
-            player_y = new_player_y
-
-        player_rect = pygame.Rect(player_x - player_radius, player_y - player_radius, player_radius * 2, player_radius * 2)
-        for pellet in pellets[:]:
-            if player_rect.colliderect(pellet):
-                pellets.remove(pellet)
-                maze[pellet.y // TILE_SIZE][pellet.x // TILE_SIZE] = 0
-                score += 10
-
-        ghost.move()
-
-        ghost_rect = pygame.Rect(ghost.x - ghost.radius, ghost.y - ghost.radius, ghost.radius * 2, ghost.radius * 2)
-        if player_rect.colliderect(ghost_rect):
-            game_over = True
 
     # Drawing code here
-    screen.fill(BLACK)
-    draw_maze()
-    ghost.draw()
-
-    # Draw Pac-Man
-    pygame.draw.circle(screen, YELLOW, (player_x, player_y), player_radius)
-
-    # Draw the score
-    score_text = font.render(f"Score: {score}", True, WHITE)
-    screen.blit(score_text, (10, 10))
-
-    if game_over:
-        game_over_text = game_over_font.render("Game Over", True, RED)
-        screen.blit(game_over_text, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 50))
+    if not game_over:
+        screen.fill(BLACK)
+        draw_board()
 
     # Update the display
     pygame.display.flip()
