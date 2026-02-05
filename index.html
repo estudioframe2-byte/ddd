@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EDINUN Smart Diagnosis 360 (MVP)</title>
+  <style>
+    :root{
+      --bg:#0b1020; --card:#121a33; --muted:#93a4c7; --text:#e9f0ff;
+      --accent:#6ee7ff; --accent2:#a78bfa; --danger:#ff6b6b; --ok:#4ade80;
+      --line: rgba(255,255,255,.10);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: radial-gradient(1200px 600px at 30% 10%, rgba(110,231,255,.12), transparent 60%),
+                  radial-gradient(1000px 600px at 70% 0%, rgba(167,139,250,.10), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+      min-height:100vh;
+    }
+    header{
+      padding:22px 18px; border-bottom:1px solid var(--line);
+      position:sticky; top:0; background:rgba(11,16,32,.85); backdrop-filter: blur(8px);
+      z-index:10;
+    }
+    .wrap{max-width:980px; margin:0 auto; padding:18px}
+    .brand{display:flex; align-items:center; gap:12px}
+    .pill{font-size:12px; padding:6px 10px; border:1px solid var(--line); border-radius:999px; color:var(--muted)}
+    h1{font-size:18px; margin:0}
+    .sub{color:var(--muted); font-size:13px; margin-top:6px}
+    .grid{display:grid; grid-template-columns: 1fr; gap:14px; margin-top:14px}
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid var(--line);
+      border-radius:16px;
+      padding:16px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.35);
+    }
+    .row{display:flex; flex-wrap:wrap; gap:12px}
+    label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px}
+    input, select, textarea{
+      width:100%; padding:12px 12px; border-radius:12px;
+      border:1px solid var(--line);
+      background:rgba(0,0,0,.18);
+      color:var(--text);
+      outline:none;
+    }
+    textarea{min-height:140px; resize:vertical}
+    .btn{
+      cursor:pointer; border:1px solid var(--line);
+      background: rgba(110,231,255,.12);
+      color:var(--text);
+      padding:11px 14px; border-radius:12px;
+      font-weight:600;
+      transition:.2s;
+      user-select:none;
+    }
+    .btn:hover{transform: translateY(-1px); border-color: rgba(110,231,255,.35)}
+    .btn.secondary{background: rgba(167,139,250,.12)}
+    .btn.ghost{background: transparent}
+    .btn.danger{background: rgba(255,107,107,.14)}
+    .btn:disabled{opacity:.5; cursor:not-allowed; transform:none}
+    .split{display:flex; gap:10px; flex-wrap:wrap}
+    .split > *{flex:1; min-width:220px}
+    .hr{height:1px; background: var(--line); margin:14px 0}
+    .steps{display:flex; flex-wrap:wrap; gap:8px}
+    .step{
+      font-size:12px; padding:8px 10px; border-radius:999px;
+      border:1px solid var(--line); color:var(--muted);
+      background: rgba(255,255,255,.03);
+    }
+    .step.active{color:var(--text); border-color: rgba(110,231,255,.35); background: rgba(110,231,255,.10)}
+    .step.done{color: var(--ok); border-color: rgba(74,222,128,.35); background: rgba(74,222,128,.08)}
+    .q{padding:12px; border:1px solid var(--line); border-radius:14px; margin:10px 0; background: rgba(0,0,0,.14)}
+    .q-title{font-weight:700; margin:0 0 8px 0}
+    .opt{display:flex; gap:10px; align-items:flex-start; padding:8px 0}
+    .opt input{width:auto}
+    .muted{color:var(--muted); font-size:12px}
+    .notice{padding:10px 12px; border-radius:12px; border:1px solid var(--line); background: rgba(255,255,255,.03); color:var(--muted)}
+    .notice.ok{color: var(--ok); border-color: rgba(74,222,128,.35); background: rgba(74,222,128,.08)}
+    .notice.bad{color: var(--danger); border-color: rgba(255,107,107,.35); background: rgba(255,107,107,.08)}
+    .timer{font-variant-numeric: tabular-nums; font-weight:700}
+    .footer-actions{display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap}
+    .small{font-size:12px}
+    .audio-box{display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid var(--line); border-radius:14px; background: rgba(0,0,0,.14)}
+    audio{width:100%}
+    .badge{display:inline-flex; align-items:center; gap:8px; font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted)}
+    .hidden{display:none !important}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;}
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <div class="pill">EDINUN</div>
+      <h1>Smart Diagnosis 360 — MVP</h1>
+      <div class="pill">A1–B2 · No student results</div>
+    </div>
+    <div class="sub">Demo client (HTML/CSS/JS). Objective skills auto-scored. Writing & Speaking include validation + recording; AI scoring stubs ready for backend integration.</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card" id="cardSteps">
+    <div class="row" style="justify-content:space-between; align-items:center;">
+      <div class="steps" id="steps"></div>
+      <div class="badge">Section time: <span class="timer" id="timer">--:--</span></div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- JOIN / STUDENT INFO -->
+    <div class="card" id="screenJoin">
+      <h2 style="margin:0 0 8px 0; font-size:16px;">Join Session</h2>
+      <div class="notice">Enter institution/session codes (demo accepts any). In production, validate on backend.</div>
+      <div class="split" style="margin-top:12px;">
+        <div>
+          <label>Institution Code</label>
+          <input id="institutionCode" placeholder="e.g., EDINUN-001" />
+        </div>
+        <div>
+          <label>Session Code</label>
+          <input id="sessionCode" placeholder="e.g., SESS-2026-A" />
+        </div>
+      </div>
+      <div class="hr"></div>
+      <h3 style="margin:0 0 10px 0; font-size:14px;">Student Info</h3>
+      <div class="split">
+        <div>
+          <label>Full name</label>
+          <input id="studentName" placeholder="First and last name" />
+        </div>
+        <div>
+          <label>Course / Grade</label>
+          <select id="course">
+            <option value="">Select…</option>
+            <option>8EGB</option>
+            <option>9EGB</option>
+            <option>10EGB</option>
+            <option>1BGU</option>
+            <option>2BGU</option>
+            <option>3BGU</option>
+          </select>
+        </div>
+        <div>
+          <label>Section</label>
+          <select id="section">
+            <option value="">Select…</option>
+            <option>A</option><option>B</option><option>C</option>
+          </select>
+        </div>
+      </div>
+      <div class="split" style="margin-top:10px;">
+        <div>
+          <label>Student ID (optional)</label>
+          <input id="studentId" placeholder="Optional" />
+        </div>
+        <div>
+          <label>Consent (Speaking audio recording)</label>
+          <div class="notice">
+            <input type="checkbox" id="consent" />
+            <span class="small">I agree to audio recording for speaking assessment.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-actions" style="margin-top:14px;">
+        <button class="btn" id="btnStart">Start test</button>
+      </div>
+      <p class="muted" style="margin:10px 0 0 0;">No scores/levels will be shown to the student after submission.</p>
+    </div>
+
+    <!-- SECTION CONTAINER -->
+    <div class="card hidden" id="screenSection">
+      <div class="row" style="justify-content:space-between; align-items:flex-start;">
+        <div>
+          <h2 id="sectionTitle" style="margin:0; font-size:16px;"></h2>
+          <p id="sectionDesc" class="muted" style="margin:6px 0 0 0;"></p>
+        </div>
+        <div class="badge mono" id="progressBadge">0/0</div>
+      </div>
+
+      <div id="sectionContent" style="margin-top:12px;"></div>
+
+      <div class="hr"></div>
+      <div class="footer-actions">
+        <button class="btn ghost" id="btnPrev">Back</button>
+        <button class="btn" id="btnNext">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
